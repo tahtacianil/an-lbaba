@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Hızlı Hedef Oyunu</title>
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body {
+      margin: 0;
+      background: #0f172a;
+      color: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 16px;
+      touch-action: manipulation;
+    }
+    .hud {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      width: 100%;
+      max-width: 640px;
+      background: #1e293b;
+      padding: 14px 20px;
+      border-radius: 14px;
+      margin-bottom: 14px;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.25);
+      font-weight: 600;
+    }
+    .stat span { color: #38bdf8; font-size: 18px; }
+    #gameArea {
+      position: relative;
+      width: 100%;
+      max-width: 640px;
+      height: 420px;
+      background: #1e293b;
+      border: 2px solid #334155;
+      border-radius: 18px;
+      overflow: hidden;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.35);
+    }
+    .target {
+      position: absolute;
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%, #f43f5e, #be123c);
+      border: 3px solid #fda4af;
+      cursor: pointer;
+      transform: translate(-50%, -50%);
+      box-shadow: 0 6px 16px rgba(244, 63, 94, 0.45);
+      transition: transform 0.08s ease;
+    }
+    .target:active { transform: translate(-50%, -50%) scale(0.88); }
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.88);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      gap: 14px;
+    }
+    .overlay.hidden { display: none; }
+    h1 { margin: 0; font-size: 28px; color: #f8fafc; }
+    p { margin: 0; color: #cbd5e1; max-width: 400px; line-height: 1.5; }
+    button.start-btn {
+      background: #22c55e;
+      color: #052e16;
+      border: none;
+      padding: 13px 28px;
+      border-radius: 10px;
+      font-size: 17px;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 6px;
+    }
+    button.start-btn:hover { background: #4ade80; }
+    .best-note { font-size: 13px; color: #94a3b8; }
+  </style>
+</head>
+<body>
+
+  <div class="hud">
+    <div class="stat">Skor: <span id="score">0</span></div>
+    <div class="stat">Süre: <span id="time">20</span>s</div>
+    <div class="stat">ReKOR: <span id="best">0</span></div>
+  </div>
+
+  <div id="gameArea">
+    <div id="overlay" class="overlay">
+      <h1 id="titleText">Refleks Avcısı</h1>
+      <p id="descText">20 saniye içinde çıkan kırmızı hedeflere olabildiğince hızlı dokun veya tıkla!</p>
+      <button class="start-btn" onclick="startGame()">Oyuna Başla</button>
+      <div class="best-note" id="finalNote"></div>
+    </div>
+  </div>
+
+  <script>
+    const gameArea = document.getElementById("gameArea");
+    const overlay = document.getElementById("overlay");
+    const titleText = document.getElementById("titleText");
+    const descText = document.getElementById("descText");
+    const finalNote = document.getElementById("finalNote");
+    const scoreEl = document.getElementById("score");
+    const timeEl = document.getElementById("time");
+    const bestEl = document.getElementById("best");
+
+    let score = 0;
+    let timeLeft = 20;
+    let bestScore = Number(localStorage.getItem("refleksBestScore") || 0);
+    let gameTimer = null;
+    let spawnTimer = null;
+
+    bestEl.innerText = bestScore;
+
+    function clearTargets() {
+      gameArea.querySelectorAll(".target").forEach(el => el.remove());
+    }
+
+    function spawnTarget() {
+      clearTargets();
+      const pad = 42;
+      const w = gameArea.clientWidth;
+      const h = gameArea.clientHeight;
+      const x = Math.random() * Math.max(40, w - pad * 2) + pad;
+      const y = Math.random() * Math.max(40, h - pad * 2) + pad;
+
+      const target = document.createElement("div");
+      target.className = "target";
+      target.style.left = x + "px";
+      target.style.top = y + "px";
+
+      const hitHandler = (e) => {
+        e.stopPropagation();
+        score += 1;
+        scoreEl.innerText = score;
+        spawnTarget();
+      };
+
+      target.addEventListener("pointerdown", hitHandler);
+      gameArea.appendChild(target);
+    }
+
+    function startGame() {
+      clearInterval(gameTimer);
+      clearTimeout(spawnTimer);
+      score = 0;
+      timeLeft = 20;
+      scoreEl.innerText = score;
+      timeEl.innerText = timeLeft;
+      finalNote.innerText = "";
+      overlay.classList.add("hidden");
+
+      spawnTarget();
+
+      gameTimer = setInterval(() => {
+        timeLeft -= 1;
+        timeEl.innerText = timeLeft;
+        if (timeLeft <= 0) {
+          endGame();
+        }
+      }, 1000);
+    }
+
+    function endGame() {
+      clearInterval(gameTimer);
+      clearTimeout(spawnTimer);
+      clearTargets();
+
+      let isNewRecord = false;
+      if (score > bestScore) {
+        bestScore = score;
+        localStorage.setItem("refleksBestScore", bestScore);
+        bestEl.innerText = bestScore;
+        isNewRecord = true;
+      }
+
+      titleText.innerText = "Süre Doldu!";
+      descText.innerText = `Bu turda ${score} hedef vurdun.`;
+      finalNote.innerText = isNewRecord ? "Yeni kişisel rekorunu kırdın!" : `En yüksek skorun: ${bestScore}`;
+      overlay.querySelector(".start-btn").innerText = "Tekrar Oyna";
+      overlay.classList.remove("hidden");
+    }
+  </script>
+</body>
+</html>
